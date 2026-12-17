@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Water-matter — Трекер гидратации</title>
+  <style>
+    :root {
+      --bg: #0b111a;
+      --surface: #121b29;
+      --surface-2: #182334;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #eef4fb;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #2dd4bf;
+      --warn: #fbbf24;
+      --good: #34d399;
+      --danger: #f87171;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: radial-gradient(circle at top, #132238 0%, var(--bg) 58%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    /* Splash / Intro */
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: radial-gradient(circle at 50% 35%, #16324f 0%, #090e16 75%);
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+      padding: 24px;
+      text-align: center;
+    }
+
+    #splash.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash-badge {
+      font-size: 44px;
+      width: 82px;
+      height: 82px;
+      border-radius: 24px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(45, 212, 191, 0.18));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    #splash h1 {
+      font-size: 28px;
+      letter-spacing: 0.3px;
+    }
+
+    #splash p {
+      color: var(--muted);
+      max-width: 340px;
+      font-size: 14px;
+    }
+
+    .splash-bar {
+      width: 180px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.2);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .splash-bar > span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      animation: loadBar 1.5s ease forwards;
+    }
+
+    @keyframes loadBar {
+      from { width: 0%; }
+      to { width: 100%; }
+    }
+
+    /* App Layout */
+    .app {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 20px 16px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      font-size: 20px;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .weight-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-2);
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .weight-box input {
+      width: 68px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      text-align: right;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    /* Norms & Progress */
+    .norms-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 540px) {
+      .norms-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .norm-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .norm-label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .norm-val {
+      font-size: 20px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .norm-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .bar-wrap {
+      margin-top: 10px;
+    }
+
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .progress-track {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.15);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .fill-fluid {
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    }
+
+    .fill-water {
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+    }
+
+    /* Feedback banner */
+    .feedback {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border-left: 4px solid var(--accent);
+      font-size: 13.5px;
+    }
+
+    .feedback.good {
+      border-left-color: var(--good);
+    }
+
+    .feedback.warn {
+      border-left-color: var(--warn);
+    }
+
+    /* Smart Adjustments (Weather + Workouts) */
+    .adj-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 540px) {
+      .adj-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .field input,
+    .field select {
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .workout-form {
+      display: grid;
+      grid-template-columns: 1.5fr 0.7fr 0.9fr auto;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 600px) {
+      .workout-form {
+        grid-template-columns: 1fr 1fr;
+      }
+      .workout-form button {
+        grid-column: span 2;
+      }
+    }
+
+    .workout-form input,
+    .workout-form select {
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13.5px;
+      width: 100%;
+    }
+
+    .calc-summary {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      font-size: 13px;
+    }
+
+    .calc-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .badge {
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .badge.electro {
+      background: rgba(251, 191, 36, 0.14);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: var(--warn);
+      font-weight: 600;
+    }
+
+    .json-toggle {
+      margin-top: 10px;
+    }
+
+    .json-preview {
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #070b12;
+      border: 1px solid var(--border);
+      color: #a5f3fc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      display: none;
+    }
+
+    .json-preview.open {
+      display: block;
+    }
+
+    /* Beverage picker & manual input */
+    .beverages {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .bev-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .bev-btn:hover {
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .bev-btn.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    .bev-name {
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .bev-coef {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .input-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .input-row input {
+      flex: 1 1 160px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    .quick-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill {
+      padding: 7px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .pill:hover {
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #06101a;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .btn-ghost {
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover {
+      color: var(--text);
+      border-color: rgba(148, 163, 184, 0.4);
+    }
+
+    /* Log */
+    .log-list {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .log-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .log-meta {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .del-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 15px;
+      padding: 2px 6px;
+    }
+
+    .del-btn:hover {
+      color: var(--danger);
+    }
+
+    /* 30-day calendar (7-column weekday grid) */
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 6px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .cal-spacer {
+      min-height: 54px;
+      border-radius: 10px;
+      background: rgba(148, 163, 184, 0.04);
+      border: 1px dashed rgba(148, 163, 184, 0.08);
+    }
+
+    .cal-day {
+      min-height: 54px;
+      padding: 6px 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .cal-day:hover {
+      border-color: rgba(56, 189, 248, 0.6);
+    }
+
+    .cal-day.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1.5px var(--accent);
+      background: rgba(56, 189, 248, 0.18);
+    }
+
+    .cal-day.done {
+      background: rgba(52, 211, 153, 0.16);
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+
+    .cal-day.partial {
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .cal-date {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.1;
+    }
+
+    .cal-month {
+      font-size: 9.5px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.2px;
+    }
+
+    .cal-pct {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--accent);
+      line-height: 1.1;
+    }
+
+    .cal-day.done .cal-pct {
+      color: var(--good);
+    }
+
+    .cal-day.empty .cal-pct {
+      color: var(--muted);
+      font-weight: 400;
+    }
+  </style>
+</head>
+<body>
+  <!-- Автопереход с экрана приветствия -->
+  <div id="splash" role="status" aria-live="polite">
+    <div class="splash-badge">💧</div>
+    <h1>Water-matter</h1>
+    <p>Учёт жидкости, умный расчёт нормы и план на 30 дней</p>
+    <div class="splash-bar"><span></span></div>
+  </div>
+
+  <main class="app">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">💧</div>
+        <div>
+          <div class="brand-title">Water-matter</div>
+          <div class="brand-sub" id="selectedDateLabel">Сегодня</div>
+        </div>
+      </div>
+
+      <label class="weight-box">
+        <span>Вес, кг:</span>
+        <input type="number" id="weightInput" min="25" max="250" step="0.5" value="70" />
+      </label>
+    </header>
+
+    <!-- Нормы и прогресс -->
+    <section class="card">
+      <div class="card-title">
+        <span>Нормы и прогресс за день</span>
+        <button class="btn-ghost" id="jumpTodayBtn" type="button">К сегодня</button>
+      </div>
+
+      <div class="norms-grid">
+        <div class="norm-box">
+          <div class="norm-label">Итоговая цель жидкости (база + погода + спорт)</div>
+          <div class="norm-val"><span id="fluidDone">0</span> / <span id="fluidGoal">2100</span> мл</div>
+          <div class="norm-sub" id="fluidRemaining">Осталось: 2100 мл</div>
+        </div>
+
+        <div class="norm-box">
+          <div class="norm-label">Чистая вода (48% от итоговой цели)</div>
+          <div class="norm-val"><span id="waterDone">0</span> / <span id="waterGoal">1008</span> мл</div>
+          <div class="norm-sub" id="waterRemaining">Осталось: 1008 мл</div>
+        </div>
+      </div>
+
+      <div class="bar-wrap">
+        <div class="bar-head">
+          <span>Общая жидкость (напитки 100%, супы 80% / 60%)</span>
+          <span id="fluidPctLabel">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill fill-fluid" id="fluidBar"></div>
+        </div>
+      </div>
+
+      <div class="bar-wrap">
+        <div class="bar-head">
+          <span>Чистая вода</span>
+          <span id="waterPctLabel">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill fill-water" id="waterBar"></div>
+        </div>
+      </div>
+
+      <div class="feedback" id="feedbackBox">
+        Добавьте первую порцию жидкости или супа, чтобы увидеть персональную подсказку.
+      </div>
+    </section>
+
+    <!-- Умный расчёт поправки на погоду и активность -->
+    <section class="card">
+      <div class="card-title">
+        <span>Погода и физическая активность</span>
+        <span class="muted">Лимит надбавки: 2500 мл</span>
+      </div>
+
+      <div class="adj-grid">
+        <div class="field">
+          <label for="tempInput">Температура, °C</label>
+          <input type="number" id="tempInput" min="-40" max="55" step="1" value="20" />
+        </div>
+        <div class="field">
+          <label for="humidityInput">Влажность, %</label>
+          <input type="number" id="humidityInput" min="0" max="100" step="1" value="50" />
+        </div>
+        <div class="field">
+          <label for="outdoorInput">На улице (вне трен.), мин</label>
+          <input type="number" id="outdoorInput" min="0" max="1440" step="5" value="0" />
+        </div>
+      </div>
+
+      <div class="muted" style="font-size: 12px; font-weight: 600;">Добавить тренировку за этот день</div>
+      <form class="workout-form" id="workoutForm">
+        <input type="text" id="workoutTypeInput" placeholder="Тип (напр. бег, йога, кроссфит)" required />
+        <input type="number" id="workoutMinInput" min="5" max="480" step="5" placeholder="Мин" required />
+        <select id="workoutPlaceInput">
+          <option value="indoor">Помещение</option>
+          <option value="outdoor">Улица</option>
+        </select>
+        <button type="submit" class="btn-primary">Добавить</button>
+      </form>
+
+      <div class="log-list" id="workoutList"></div>
+
+      <div class="calc-summary">
+        <div id="calcSummaryText"></div>
+        <div class="calc-badges">
+          <span class="badge" id="badgeBase">База: 2100 мл</span>
+          <span class="badge" id="badgeActivity">Активность: +0 мл</span>
+          <span class="badge" id="badgeWeather">Погода: +0 мл</span>
+          <span class="badge electro" id="badgeElectro" style="display:none;">⚡ Рекомендуются электролиты</span>
+        </div>
+        <div class="json-toggle">
+          <button type="button" class="btn-ghost" id="toggleJsonBtn">Показать JSON расчёта</button>
+          <pre class="json-preview" id="jsonPreview"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Добавление жидкости / супов -->
+    <section class="card">
+      <div class="card-title">
+        <span>Добавить порцию</span>
+        <span class="muted" id="coefHint">100% в жидкость и чистую воду</span>
+      </div>
+
+      <div class="beverages" id="beveragesList"></div>
+
+      <form class="input-row" id="addForm">
+        <input
+          type="number"
+          id="amountInput"
+          min="1"
+          max="3000"
+          step="1"
+          placeholder="Объём в мл (например, 250)"
+          required
+        />
+        <div class="quick-pills">
+          <button type="button" class="pill" data-ml="150">+150 мл</button>
+          <button type="button" class="pill" data-ml="250">+250 мл</button>
+          <button type="button" class="pill" data-ml="350">+350 мл</button>
+        </div>
+        <button type="submit" class="btn-primary">Записать</button>
+      </form>
+
+      <div class="log-list" id="logList"></div>
+    </section>
+
+    <!-- Календарь на 30 дней вперёд от даты первого захода пользователя -->
+    <section class="card">
+      <div class="card-title">
+        <span>Календарь на 30 дней</span>
+        <span class="muted" id="calSubtitle">Старт: сегодня</span>
+      </div>
+      <div class="cal-weekdays" aria-hidden="true">
+        <div>Пн</div>
+        <div>Вт</div>
+        <div>Ср</div>
+        <div>Чт</div>
+        <div>Пт</div>
+        <div>Сб</div>
+        <div>Вс</div>
+      </div>
+      <div class="cal-grid" id="calendarGrid"></div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "water_matter_v4_state";
+
+    // Все напитки — 100% жидкости; супы — 80% (лёгкий) и 60% (густой)
+    const BEVERAGES = [
+      { id: "water", name: "Вода", icon: "💧", fluidCoef: 1.0, waterCoef: 1.0, note: "100% в жидкость и чистую воду" },
+      { id: "tea", name: "Чай", icon: "🍵", fluidCoef: 1.0, waterCoef: 0.0, note: "100% в общую жидкость" },
+      { id: "coffee", name: "Кофе", icon: "☕", fluidCoef: 1.0, waterCoef: 0.0, note: "100% в общую жидкость" },
+      { id: "cocoa", name: "Какао", icon: "🍫", fluidCoef: 1.0, waterCoef: 0.0, note: "100% в общую жидкость" },
+      { id: "soda", name: "Газировка", icon: "🥤", fluidCoef: 1.0, waterCoef: 0.0, note: "100% в общую жидкость" },
+      { id: "light_soup", name: "Лёгкий суп", icon: "🍲", fluidCoef: 0.8, waterCoef: 0.0, note: "80% объёма (мл) в общую жидкость" },
+      { id: "thick_soup", name: "Густой суп", icon: "🥣", fluidCoef: 0.6, waterCoef: 0.0, note: "60% объёма (мл) в общую жидкость" }
+    ];
+
+    const SHORT_MONTHS = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+
+    // Ключевые слова для классификации интенсивных тренировок (800 мл/час)
+    const INTENSE_KEYWORDS = [
+      "интенсивный бег", "спринт", "интервальн", "кроссфит", "crossfit",
+      "виит", "hiit", "тяжелая силовая", "тяжёлая силовая", "силовая",
+      "плавание", "футбол", "баскетбол", "теннис", "горку", "на скорость",
+      "быстрый бег", "бокс", "единоборств", "табата"
+    ];
+
+    const LIGHT_OVERRIDES = [
+      "неинтенсивн", "лёгкий бег", "легкий бег", "трусцой", "ходьба",
+      "йога", "пилатес", "спокойн", "растяжка", "стретчинг"
+    ];
+
+    function roundTo50(value) {
+      return Math.round(value / 50) * 50;
+    }
+
+    function classifyWorkoutRate(description) {
+      const text = String(description || "").toLowerCase();
+      if (LIGHT_OVERRIDES.some((kw) => text.includes(kw))) {
+        return { rate: 600, label: "Лёгкая/умеренная (600 мл/ч)" };
+      }
+      if (INTENSE_KEYWORDS.some((kw) => text.includes(kw))) {
+        return { rate: 800, label: "Тяжёлая/интенсивная (800 мл/ч)" };
+      }
+      return { rate: 600, label: "Лёгкая/умеренная (600 мл/ч)" };
+    }
+
+    /**
+     * Алгоритм расчёта суточной нормы жидкости по правилам:
+     * 1. Базовая норма (base_ml) = вес * 30 мл
+     * 2. Активность (activity_ml): 600 мл/ч или 800 мл/ч
+     * 3. Погода (weather_ml):
+     *    - если outdoor_minutes >= 30:
+     *      25..29: +150/ч, 30..34: +250/ч, >=35: +350/ч, <0: +100/ч
+     *      при temp >= 25 и (humidity < 30 или humidity > 75) -> * 1.2
+     *    - уличные тренировки при temp >= 25: +150 мл/ч дополнительно
+     * 4. Лимит суммарной надбавки <= 2500 мл, округление до ближайших 50 мл
+     * 5. electrolytes_recommended = (activity_ml >= 800)
+     */
+    function calculateDailyTarget(baseMl, tempC, humidityPercent, outdoorMinutes, workouts) {
+      const base = Math.max(0, Number(baseMl) || 0);
+      const temp = Number(tempC);
+      const humidity = Number(humidityPercent);
+      const outdoorMin = Math.max(0, Number(outdoorMinutes) || 0);
+      const list = Array.isArray(workouts) ? workouts : [];
+
+      // 1. Физическая активность
+      let rawActivity = 0;
+      let outdoorHeatWorkoutBonus = 0;
+      for (const w of list) {
+        const mins = Math.max(0, Number(w.duration_minutes) || 0);
+        if (mins === 0) continue;
+        const { rate } = classifyWorkoutRate(w.type);
+        rawActivity += (mins / 60) * rate;
+        if (w.place === "outdoor" && temp >= 25) {
+          outdoorHeatWorkoutBonus += (mins / 60) * 150;
+        }
+      }
+
+      // 2. Погода и среда
+      let rawWeatherBase = 0;
+      if (outdoorMin >= 30) {
+        let ratePerHour = 0;
+        if (temp >= 35) ratePerHour = 350;
+        else if (temp >= 30) ratePerHour = 250;
+        else if (temp >= 25) ratePerHour = 150;
+        else if (temp < 0) ratePerHour = 100;
+
+        if (temp >= 25 && (humidity < 30 || humidity > 75)) {
+          ratePerHour *= 1.2;
+        }
+        rawWeatherBase = (outdoorMin / 60) * ratePerHour;
+      }
+
+      let rawWeather = rawWeatherBase + outdoorHeatWorkoutBonus;
+
+      // 3. Лимит суммарной надбавки 2500 мл
+      let capped = false;
+      const totalExtra = rawActivity + rawWeather;
+      if (totalExtra > 2500) {
+        const scale = 2500 / totalExtra;
+        rawActivity *= scale;
+        rawWeather *= scale;
+        capped = true;
+      }
+
+      const activity_ml = roundTo50(rawActivity);
+      const weather_ml = roundTo50(rawWeather);
+      const total_target_ml = roundTo50(base + activity_ml + weather_ml);
+      const electrolytes_recommended = activity_ml >= 800;
+
+      const parts = [];
+      parts.push(`Базовая норма составляет ${base} мл.`);
+      if (activity_ml > 0 || weather_ml > 0) {
+        parts.push(
+          `Добавлено +${activity_ml} мл за активность и +${weather_ml} мл за погодные условия${capped ? " (с учётом лимита +2500 мл)" : ""}` +
+          (electrolytes_recommended ? "; рекомендуется добавить электролиты." : ".")
+        );
+      } else {
+        parts.push("Поправки за погоду и тренировки сегодня не требуются.");
+      }
+
+      return {
+        base_ml: base,
+        activity_ml,
+        weather_ml,
+        total_target_ml,
+        electrolytes_recommended,
+        summary: parts.join(" ")
+      };
+    }
+
+    function toDateKey(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const d = String(dateObj.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateKey(dateKey) {
+      const [y, m, d] = dateKey.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatRuDate(dateKey) {
+      const dt = parseDateKey(dateKey);
+      return dt.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+    }
+
+    // 30 дней вперёд начиная с фактической даты первого захода пользователя
+    function getNext30Days(startDateKey) {
+      const days = [];
+      const start = parseDateKey(startDateKey);
+      for (let i = 0; i < 30; i++) {
+        const dt = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        days.push(toDateKey(dt));
+      }
+      return days;
+    }
+
+    function getDefaultDayMeta() {
+      return { tempC: 20, humidityPercent: 50, outdoorMinutes: 0, workouts: [] };
+    }
+
+    function loadState() {
+      const todayKey = toDateKey(new Date());
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          // Если у нового пользователя ещё нет startDate — фиксируем дату его первого захода
+          const startDate = parsed.startDate || todayKey;
+          const validDays = getNext30Days(startDate);
+          const selected = validDays.includes(parsed.selectedDate)
+            ? parsed.selectedDate
+            : (validDays.includes(todayKey) ? todayKey : startDate);
+
+          return {
+            weight: Number(parsed.weight) > 0 ? Number(parsed.weight) : 70,
+            startDate,
+            selectedDate: selected,
+            days: parsed.days || {},
+            dayMeta: parsed.dayMeta || {}
+          };
+        }
+      } catch (e) {}
+      return {
+        weight: 70,
+        startDate: todayKey,
+        selectedDate: todayKey,
+        days: {},
+        dayMeta: {}
+      };
+    }
+
+    let state = loadState();
+    saveState(); // Сохраняем startDate первого входа пользователя
+    let selectedBeverageId = BEVERAGES[0].id;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function getDayEntries(dateKey) {
+      return Array.isArray(state.days[dateKey]) ? state.days[dateKey] : [];
+    }
+
+    function getDayMeta(dateKey) {
+      if (!state.dayMeta[dateKey]) {
+        state.dayMeta[dateKey] = getDefaultDayMeta();
+      }
+      return state.dayMeta[dateKey];
+    }
+
+    function calcDayTotals(dateKey) {
+      const entries = getDayEntries(dateKey);
+      let fluidMl = 0;
+      let waterMl = 0;
+      let rawMl = 0;
+
+      for (const item of entries) {
+        const bev = BEVERAGES.find((b) => b.id === item.beverageId) || BEVERAGES[0];
+        const ml = Number(item.amountMl) || 0;
+        rawMl += ml;
+        fluidMl += Math.round(ml * bev.fluidCoef);
+        waterMl += Math.round(ml * bev.waterCoef);
+      }
+
+      return { fluidMl, waterMl, rawMl, count: entries.length };
+    }
+
+    function getDayTargetResult(dateKey) {
+      const weight = Number(state.weight) > 0 ? Number(state.weight) : 70;
+      const baseMl = Math.round(weight * 30);
+      const meta = getDayMeta(dateKey);
+      return calculateDailyTarget(
+        baseMl,
+        meta.tempC,
+        meta.humidityPercent,
+        meta.outdoorMinutes,
+        meta.workouts
+      );
+    }
+
+    function renderBeverages() {
+      const container = document.getElementById("beveragesList");
+      container.innerHTML = "";
+
+      for (const bev of BEVERAGES) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "bev-btn" + (bev.id === selectedBeverageId ? " active" : "");
+        btn.innerHTML = `
+          <span class="bev-name">${bev.icon} ${bev.name}</span>
+          <span class="bev-coef">${Math.round(bev.fluidCoef * 100)}% жидкости</span>
+        `;
+        btn.addEventListener("click", () => {
+          selectedBeverageId = bev.id;
+          renderBeverages();
+          updateCoefHint();
+        });
+        container.appendChild(btn);
+      }
+    }
+
+    function updateCoefHint() {
+      const bev = BEVERAGES.find((b) => b.id === selectedBeverageId) || BEVERAGES[0];
+      document.getElementById("coefHint").textContent = bev.note;
+    }
+
+    function renderAll() {
+      const weight = Number(state.weight) > 0 ? Number(state.weight) : 70;
+      const todayKey = toDateKey(new Date());
+      const activeKey = state.selectedDate || todayKey;
+      const meta = getDayMeta(activeKey);
+      const target = getDayTargetResult(activeKey);
+
+      const fluidGoal = target.total_target_ml;
+      const waterGoal = Math.round(fluidGoal * 0.48);
+      const totals = calcDayTotals(activeKey);
+
+      document.getElementById("weightInput").value = weight;
+      document.getElementById("selectedDateLabel").textContent =
+        activeKey === todayKey ? `Сегодня · ${formatRuDate(activeKey)}` : `Дата: ${formatRuDate(activeKey)}`;
+
+      // Погода и активность
+      document.getElementById("tempInput").value = meta.tempC;
+      document.getElementById("humidityInput").value = meta.humidityPercent;
+      document.getElementById("outdoorInput").value = meta.outdoorMinutes;
+
+      document.getElementById("calcSummaryText").textContent = target.summary;
+      document.getElementById("badgeBase").textContent = `База: ${target.base_ml} мл`;
+      document.getElementById("badgeActivity").textContent = `Активность: +${target.activity_ml} мл`;
+      document.getElementById("badgeWeather").textContent = `Погода: +${target.weather_ml} мл`;
+      document.getElementById("badgeElectro").style.display = target.electrolytes_recommended ? "inline-flex" : "none";
+      document.getElementById("jsonPreview").textContent = JSON.stringify(target, null, 2);
+
+      // Список тренировок
+      const workoutList = document.getElementById("workoutList");
+      workoutList.innerHTML = "";
+      meta.workouts.forEach((w, idx) => {
+        const { label } = classifyWorkoutRate(w.type);
+        const row = document.createElement("div");
+        row.className = "log-item";
+        row.innerHTML = `
+          <div>
+            <div><strong>${w.type}</strong> — ${w.duration_minutes} мин <span class="log-meta">(${w.place === "outdoor" ? "Улица" : "Помещение"})</span></div>
+            <div class="log-meta">${label}${w.place === "outdoor" && meta.tempC >= 25 ? " + жара 150 мл/ч" : ""}</div>
+          </div>
+          <button type="button" class="del-btn" title="Удалить тренировку" aria-label="Удалить тренировку">✕</button>
+        `;
+        row.querySelector(".del-btn").addEventListener("click", () => {
+          meta.workouts.splice(idx, 1);
+          saveState();
+          renderAll();
+        });
+        workoutList.appendChild(row);
+      });
+
+      // Прогресс
+      document.getElementById("fluidDone").textContent = totals.fluidMl;
+      document.getElementById("fluidGoal").textContent = fluidGoal;
+      const remFluid = Math.max(0, fluidGoal - totals.fluidMl);
+      document.getElementById("fluidRemaining").textContent =
+        remFluid === 0 ? "Норма жидкости выполнена!" : `Осталось: ${remFluid} мл`;
+
+      document.getElementById("waterDone").textContent = totals.waterMl;
+      document.getElementById("waterGoal").textContent = waterGoal;
+      const remWater = Math.max(0, waterGoal - totals.waterMl);
+      document.getElementById("waterRemaining").textContent =
+        remWater === 0 ? "Норма чистой воды выполнена!" : `Осталось: ${remWater} мл`;
+
+      const fluidPct = fluidGoal > 0 ? Math.min(100, Math.round((totals.fluidMl / fluidGoal) * 100)) : 0;
+      const waterPct = waterGoal > 0 ? Math.min(100, Math.round((totals.waterMl / waterGoal) * 100)) : 0;
+
+      document.getElementById("fluidPctLabel").textContent = `${fluidPct}%`;
+      document.getElementById("waterPctLabel").textContent = `${waterPct}%`;
+      document.getElementById("fluidBar").style.width = `${fluidPct}%`;
+      document.getElementById("waterBar").style.width = `${waterPct}%`;
+
+      const fb = document.getElementById("feedbackBox");
+      fb.classList.remove("good", "warn");
+      if (totals.fluidMl >= fluidGoal && totals.waterMl >= waterGoal) {
+        fb.classList.add("good");
+        fb.textContent = "Отличный баланс: выполнена и итоговая цель жидкости, и доля чистой воды.";
+      } else if (totals.fluidMl >= fluidGoal && totals.waterMl < waterGoal) {
+        fb.classList.add("warn");
+        fb.textContent = `Общая цель набрана за счёт напитков/супов, но чистой воды не хватает ещё ${remWater} мл — добавьте обычной воды.`;
+      } else if (totals.fluidMl > 0) {
+        fb.textContent = `Зачтено ${totals.fluidMl} мл жидкости (введено ${totals.rawMl} мл). До цели по жидкости осталось ${remFluid} мл, по чистой воде — ${remWater} мл.`;
+      } else {
+        fb.textContent = "Пока записей за этот день нет. Выберите напиток (100% жидкости) или суп (лёгкий — 80%, густой — 60%) и укажите объём в мл.";
+      }
+
+      // Журнал напитков
+      const logList = document.getElementById("logList");
+      const entries = getDayEntries(activeKey);
+      logList.innerHTML = "";
+
+      if (entries.length === 0) {
+        logList.innerHTML = `<div class="muted">Записей за выбранный день пока нет.</div>`;
+      } else {
+        entries.slice().reverse().forEach((item, revIndex) => {
+          const realIndex = entries.length - 1 - revIndex;
+          const bev = BEVERAGES.find((b) => b.id === item.beverageId) || BEVERAGES[0];
+          const counted = Math.round((Number(item.amountMl) || 0) * bev.fluidCoef);
+
+          const row = document.createElement("div");
+          row.className = "log-item";
+          row.innerHTML = `
+            <div>
+              <div><strong>${bev.icon} ${bev.name}</strong> — ${item.amountMl} мл <span class="log-meta">(+${counted} мл в жидкость)</span></div>
+              <div class="log-meta">${item.time || ""}</div>
+            </div>
+            <button type="button" class="del-btn" title="Удалить запись" aria-label="Удалить запись">✕</button>
+          `;
+          row.querySelector(".del-btn").addEventListener("click", () => {
+            entries.splice(realIndex, 1);
+            state.days[activeKey] = entries;
+            saveState();
+            renderAll();
+          });
+          logList.appendChild(row);
+        });
+      }
+
+      // Календарь на 30 дней вперёд от даты первого входа пользователя (startDate)
+      document.getElementById("calSubtitle").textContent = `Отчёт с ${formatRuDate(state.startDate)}`;
+      const calGrid = document.getElementById("calendarGrid");
+      calGrid.innerHTML = "";
+
+      const days30 = getNext30Days(state.startDate);
+      const firstDateObj = parseDateKey(days30[0]);
+      const leadingSpacers = (firstDateObj.getDay() + 6) % 7;
+
+      for (let s = 0; s < leadingSpacers; s++) {
+        const spacer = document.createElement("div");
+        spacer.className = "cal-spacer";
+        spacer.setAttribute("aria-hidden", "true");
+        calGrid.appendChild(spacer);
+      }
+
+      for (const dayKey of days30) {
+        const t = calcDayTotals(dayKey);
+        const dayGoal = getDayTargetResult(dayKey).total_target_ml;
+        const pct = dayGoal > 0 ? Math.min(100, Math.round((t.fluidMl / dayGoal) * 100)) : 0;
+        const dt = parseDateKey(dayKey);
+        const dayNum = dt.getDate();
+        const monthShort = SHORT_MONTHS[dt.getMonth()];
+
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "cal-day" +
+          (dayKey === activeKey ? " selected" : "") +
+          (pct >= 100 ? " done" : pct > 0 ? " partial" : " empty");
+
+        cell.innerHTML = `
+          <span class="cal-date">${dayNum}</span>
+          <span class="cal-month">${monthShort}</span>
+          <span class="cal-pct">${pct > 0 ? pct + "%" : "—"}</span>
+        `;
+        cell.title = `${formatRuDate(dayKey)}: ${t.fluidMl} / ${dayGoal} мл (${pct}%)`;
+        cell.addEventListener("click", () => {
+          state.selectedDate = dayKey;
+          saveState();
+          renderAll();
+        });
+        calGrid.appendChild(cell);
+      }
+    }
+
+    // События веса
+    document.getElementById("weightInput").addEventListener("change", (e) => {
+      const val = parseFloat(e.target.value);
+      if (!Number.isNaN(val) && val >= 25 && val <= 250) {
+        state.weight = val;
+        saveState();
+        renderAll();
+      } else {
+        e.target.value = state.weight;
+      }
+    });
+
+    // События погоды и времени на улице
+    ["tempInput", "humidityInput", "outdoorInput"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", (e) => {
+        const meta = getDayMeta(state.selectedDate || toDateKey(new Date()));
+        const val = parseFloat(e.target.value);
+        if (Number.isNaN(val)) return;
+        if (id === "tempInput") meta.tempC = Math.max(-40, Math.min(55, val));
+        if (id === "humidityInput") meta.humidityPercent = Math.max(0, Math.min(100, val));
+        if (id === "outdoorInput") meta.outdoorMinutes = Math.max(0, Math.min(1440, val));
+        saveState();
+        renderAll();
+      });
+    });
+
+    // Добавление тренировки
+    document.getElementById("workoutForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const typeEl = document.getElementById("workoutTypeInput");
+      const minEl = document.getElementById("workoutMinInput");
+      const placeEl = document.getElementById("workoutPlaceInput");
+
+      const type = typeEl.value.trim();
+      const mins = Math.round(Number(minEl.value));
+      if (!type || !mins || mins <= 0) return;
+
+      const meta = getDayMeta(state.selectedDate || toDateKey(new Date()));
+      meta.workouts.push({ type, duration_minutes: mins, place: placeEl.value });
+
+      typeEl.value = "";
+      minEl.value = "";
+      saveState();
+      renderAll();
+    });
+
+    // Показ / скрытие JSON расчёта
+    document.getElementById("toggleJsonBtn").addEventListener("click", () => {
+      const box = document.getElementById("jsonPreview");
+      const isOpen = box.classList.toggle("open");
+      document.getElementById("toggleJsonBtn").textContent = isOpen ? "Скрыть JSON расчёта" : "Показать JSON расчёта";
+    });
+
+    // Быстрые кнопки мл
+    document.querySelectorAll(".pill[data-ml]").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        document.getElementById("amountInput").value = pill.dataset.ml;
+        document.getElementById("amountInput").focus();
+      });
+    });
+
+    // Добавление напитка / супа
+    document.getElementById("addForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("amountInput");
+      const ml = Math.round(Number(input.value));
+      if (!ml || ml <= 0) return;
+
+      const todayKey = toDateKey(new Date());
+      const activeKey = state.selectedDate || todayKey;
+      if (!state.days[activeKey]) {
+        state.days[activeKey] = [];
+      }
+
+      const nowTime = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+      state.days[activeKey].push({
+        beverageId: selectedBeverageId,
+        amountMl: ml,
+        time: nowTime
+      });
+
+      input.value = "";
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById("jumpTodayBtn").addEventListener("click", () => {
+      const todayKey = toDateKey(new Date());
+      const days30 = getNext30Days(state.startDate);
+      state.selectedDate = days30.includes(todayKey) ? todayKey : state.startDate;
+      saveState();
+      renderAll();
+    });
+
+    setTimeout(() => {
+      document.getElementById("splash").classList.add("hidden");
+    }, 1500);
+
+    renderBeverages();
+    updateCoefHint();
+    renderAll();
+  </script>
+</body>
+</html>
